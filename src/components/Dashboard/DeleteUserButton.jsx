@@ -1,87 +1,83 @@
-// ده زرار الحذف بتاع كل يوزر
-// بيظهر في كل كارد في SeeAll
-
+/* زرار الحذف مع modal تأكيد بدل window.confirm القديمة */
 import { useState } from "react";
+import { apiRequest } from "../../utils/api";
 
-export default function DeleteUserButton({
-  userId,    // الـ id بتاع اليوزر اللي هيتحذف
-  userName,  // اسم اليوزر علشان يتعرض في رسالة التأكيد
-  onDeleteSuccess, // فانكشن بتيجي من SeeAll علشان تحذف الكارد من الشاشة
-}) {
+export default function DeleteUserButton({ userId, userName, onDeleteSuccess }) {
 
-  // loading بتبقى true لما بنستنى رد السيرفر
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  // error بتخزّن رسالة الغلط لو حصلت مشكلة
-  const [error, setError] = useState("");
+  /* showConfirm بتتحكم في ظهور الـ modal */
+  const [showConfirm, setShowConfirm] = useState(false);
 
+  /* الفانكشن دي بتبعت طلب الحذف للسيرفر */
   const handleDelete = async () => {
-
-    // لو مفيش userId ده معناه في مشكلة
-    if (!userId) return setError("User ID not found");
-
-    // بنسأل المستخدم يتأكد قبل ما نحذف
-    // لو ضغط Cancel بنوقف الفانكشن على طول
-    const confirmed = window.confirm(`Delete ${userName || "this user"}?`);
-    if (!confirmed) return;
-
-    // بنجيب التوكن من المتصفح
-    const token = localStorage.getItem("token");
-
-    // لو مفيش توكن يعني المستخدم مش مسجّل دخول
-    if (!token) return setError("Not authorized");
-
     setLoading(true);
-    setError("");
+    setErrorMsg("");
 
     try {
-      // بنبعت طلب حذف للسيرفر
-      const res = await fetch(
-        // بنحط الـ id في الـ URL علشان السيرفر يعرف مين اللي هيتحذف
-        `https://theway4business.27lashabab.com/api/users/${userId}`,
-        {
-          // DELETE هي الـ method المخصصة للحذف
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
+      await apiRequest(`/users/${userId}`, { method: "DELETE" });
 
-      // بنقرأ الرد كـ text الأول
-      // لأن بعض الـ APIs مش بترجع حاجة بعد الحذف
-      const text = await res.text();
-
-      // لو في رد نحوله JSON، لو فاضي نستخدم object فاضي
-      const data = text ? JSON.parse(text) : {};
-
-      // لو السيرفر مش راضي نرمي error
-      if (!res.ok) throw new Error(data.message || "Deletion failed");
-
-      // لو الحذف نجح بننادي على الفانكشن اللي جت من SeeAll
-      // وبنبعتلها الـ id علشان تحذف الكارد من الشاشة
+      /* بنبلّغ SeeAll إن الحذف نجح علشان تشيل الكارد من الشاشة */
       if (onDeleteSuccess) onDeleteSuccess(userId);
-
     } catch (err) {
-      setError(err.message);
+      setErrorMsg(err.message);
     } finally {
       setLoading(false);
+      setShowConfirm(false);
     }
   };
 
   return (
     <div className="flex flex-col gap-1 flex-1">
-      // لو في غلط بنعرضه
-      {error && <p className="text-red-400 text-xs">{error}</p>}
 
+      {/* رسالة الغلط لو الحذف فشل */}
+      {errorMsg && <p className="text-red-400 text-xs">{errorMsg}</p>}
+
+      {/* الزرار ده بيفتح الـ modal مش بيحذف على طول */}
       <button
-        onClick={handleDelete}
+        onClick={() => setShowConfirm(true)}
         disabled={loading}
         className="w-full bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 hover:border-red-500/40 px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-40"
       >
         {loading ? "Deleting..." : "Delete"}
       </button>
+
+      {/* الـ modal بيظهر بس لما showConfirm = true */}
+      {showConfirm && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+
+            <h3 className="text-white font-semibold text-lg mb-2">Delete user?</h3>
+            <p className="text-slate-400 text-sm mb-6">
+              Are you sure you want to delete{" "}
+              {/* بنعرض اسم اليوزر في رسالة التأكيد */}
+              <span className="text-white font-medium">{userName}</span>?
+              This action cannot be undone.
+            </p>
+
+            <div className="flex gap-3">
+              {/* زرار التأكيد، بينادي على handleDelete */}
+              <button
+                onClick={handleDelete}
+                disabled={loading}
+                className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2 rounded-lg text-sm transition-all disabled:opacity-40"
+              >
+                {loading ? "Deleting..." : "Delete"}
+              </button>
+
+              {/* زرار الإلغاء، بيقفل الـ modal من غير ما يحذف حاجة */}
+              <button
+                onClick={() => setShowConfirm(false)}
+                className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 rounded-lg text-sm transition-all"
+              >
+                Cancel
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,71 +1,58 @@
-// دي صفحة إنشاء يوزر جديد
-// الأدمن بيملا الاسم والإيميل والباسورد والـ role
-
+/* صفحة إنشاء يوزر جديد، الأدمن بيملا البيانات ويضغط Create */
 import { useState } from "react";
+import { apiRequest } from "../../utils/api";
 
 export default function CreateUser() {
 
-  // المتغيرات دول بيخزنوا بيانات اليوزر الجديد
+  /* المتغيرات دول بيخزنوا بيانات اليوزر الجديد */
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  // role بيبدأ بـ "user" كـ default
+  /* role بيبدأ بـ "user" كـ default */
   const [role, setRole] = useState("user");
-
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  /* بنتأكد من البيانات قبل ما نبعتها للسيرفر */
+  const validate = () => {
+    if (name.trim().length < 2) {
+      setErrorMsg("Name must be at least 2 characters");
+      return false;
+    }
+    /* regex بيتأكد إن الإيميل بشكله الصح */
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setErrorMsg("Please enter a valid email");
+      return false;
+    }
+    if (password.length < 6) {
+      setErrorMsg("Password must be at least 6 characters");
+      return false;
+    }
+    return true;
+  };
+
+  /* الفانكشن دي بتشتغل لما الأدمن يضغط Create */
   const handleCreateUser = async (e) => {
-    // بنمنع الـ form من إنه يعمل refresh
     e.preventDefault();
-    setLoading(true);
     setSuccessMsg("");
     setErrorMsg("");
 
-    const token = localStorage.getItem("token");
+    /* لو الـ validation فشل، نوقف من غير ما نبعت للسيرفر */
+    if (!validate()) return;
 
-    // لو مفيش توكن يعني الأدمن مش مسجّل دخول
-    if (!token) {
-      setErrorMsg("You must log in as an admin first.");
-      setLoading(false);
-      return;
-    }
+    setLoading(true);
 
     try {
-      // بنبعت طلب إنشاء يوزر جديد للسيرفر
-      const res = await fetch(
-        "https://theway4business.27lashabab.com/api/create-user",
-        {
-          // POST لأننا بنبعت بيانات جديدة للسيرفر
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          // بنبعت بيانات اليوزر الجديد
-          body: JSON.stringify({ name, email, password, role }),
-        },
-      );
+      await apiRequest("/create-user", {
+        method: "POST",
+        body: JSON.stringify({ name, email, password, role }),
+      });
 
-      // بنقرأ الرد كـ text الأول علشان نتأكد إنه مش فاضي
-      const text = await res.text();
-      let data = {};
+      setSuccessMsg("User created successfully");
 
-      // لو في رد نحوله JSON
-      if (text) {
-        data = JSON.parse(text);
-      }
-
-      if (!res.ok) {
-        throw new Error(data.error || "User creation failed");
-      }
-
-      // لو الإنشاء نجح بنعرض رسالة نجاح
-      setSuccessMsg("✅ User created successfully");
-
-      // بنفرّغ الخانات علشان الأدمن يقدر يضيف يوزر تاني
+      /* بنفرّغ الخانات علشان الأدمن يقدر يضيف يوزر تاني على طول */
       setName("");
       setEmail("");
       setPassword("");
@@ -79,69 +66,76 @@ export default function CreateUser() {
   };
 
   return (
-    <div className="min-h-screen flex text-black items-center justify-center">
-      <div className="w-full max-w-md bg-white p-6 rounded-xl shadow-lg">
-        <h2 className="text-2xl font-bold text-center mb-4">Add a new user</h2>
+    <div className="flex items-center justify-center py-10">
+      <div className="w-full max-w-md bg-slate-900 border border-slate-800 p-8 rounded-2xl shadow-2xl">
 
-        // لو الإنشاء نجح بنعرض رسالة خضرا
+        <h2 className="text-xl font-semibold text-white mb-6">Add new user</h2>
+
+        {/* رسالة النجاح، بتظهر بس لما اليوزر يتنشأ بنجاح */}
         {successMsg && (
-          <p className="text-green-600 text-center mb-3">{successMsg}</p>
+          <div className="mb-4 bg-green-500/10 border border-green-500/30 text-green-400 text-sm px-4 py-3 rounded-lg">
+            {successMsg}
+          </div>
         )}
 
-        // لو في غلط بنعرض رسالة حمرا
+        {/* رسالة الغلط، بتظهر لو حصلت مشكلة */}
         {errorMsg && (
-          <p className="text-red-600 text-center mb-3">{errorMsg}</p>
+          <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm px-4 py-3 rounded-lg">
+            {errorMsg}
+          </div>
         )}
 
-        <form onSubmit={handleCreateUser} className="space-y-4">
+        <form onSubmit={handleCreateUser} className="flex flex-col gap-4">
 
+          {/* خانة الاسم */}
           <input
             type="text"
-            placeholder="the name"
+            placeholder="Full Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full p-3 border rounded-lg"
             required
+            className="bg-slate-800 border border-slate-700 text-white placeholder-slate-500 px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
           />
 
+          {/* خانة الإيميل */}
           <input
             type="email"
-            placeholder="Email"
+            placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full p-3 border rounded-lg"
             required
+            className="bg-slate-800 border border-slate-700 text-white placeholder-slate-500 px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
           />
 
+          {/* خانة الباسورد */}
           <input
             type="password"
-            placeholder="password"
+            placeholder="Password (min. 6 characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full p-3 border rounded-lg"
             required
+            className="bg-slate-800 border border-slate-700 text-white placeholder-slate-500 px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
           />
 
-          // select ده القايمة اللي الأدمن يختار منها الـ role
+          {/* قايمة الـ role، الأدمن بيختار user أو admin */}
           <select
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="w-full p-3 border rounded-lg"
+            className="bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
           >
-            // الاختيار الأول "user" وده الـ default
             <option value="user">User</option>
-
-            // الاختيار التاني "admin"
             <option value="admin">Admin</option>
           </select>
 
+          {/* زرار الإنشاء، بيتعطل لما loading = true */}
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 disabled:bg-gray-400"
+            className="mt-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 disabled:text-slate-400 text-white font-medium py-3 rounded-xl text-sm transition-all duration-200"
           >
-            {loading ? "Adding..." : "Adding user"}
+            {loading ? "Creating..." : "Create user"}
           </button>
+
         </form>
       </div>
     </div>
